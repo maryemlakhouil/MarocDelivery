@@ -1,0 +1,34 @@
+import logging
+
+from fastapi import Depends, FastAPI
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+from app.core.config import settings
+from app.core.database import get_db
+from app.core.logging_config import setup_logging
+
+# 1. Configurer le logging 
+
+setup_logging()
+logger = logging.getLogger(__name__)
+
+# 2. Créer l'application
+
+app = FastAPI(
+    title=settings.APP_NAME,
+    description="API de gestion des livraisons de SmartLogi",
+    version="0.1.0",
+)
+
+
+@app.get("/", tags=["Général"])
+def accueil():
+    return {"message": f"Bienvenue sur {settings.APP_NAME}"}
+
+
+@app.get("/health", tags=["Général"])
+def health_check(db: Session = Depends(get_db)):
+    db.execute(text("SELECT 1"))
+    logger.info("Health check OK")
+    return {"status": "ok", "database": "connected"}
