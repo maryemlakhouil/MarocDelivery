@@ -22,7 +22,6 @@ class PrioriteColis(str, enum.Enum):
 
 
 def _valeurs(enum_class):
-    """Stocke en base la valeur ('en_stock') et non le nom ('EN_STOCK')."""
     return [membre.value for membre in enum_class]
 
 
