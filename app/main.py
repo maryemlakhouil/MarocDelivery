@@ -11,6 +11,10 @@ from app.core.logging_config import setup_logging
 from app.core.handlers import register_exception_handlers
 from app.modules.zones.router import router as zones_router
 
+from app.modules.clients.router import router as clients_router
+from app.modules.destinataires.router import router as destinataires_router
+from app.modules.livreurs.router import router as livreurs_router
+
 # 1. Configurer le logging 
 
 setup_logging()
@@ -26,6 +30,9 @@ app = FastAPI(
 
 register_exception_handlers(app)
 app.include_router(zones_router)
+app.include_router(livreurs_router)
+app.include_router(clients_router)
+app.include_router(destinataires_router)
 
 @app.get("/", tags=["Général"])
 def accueil():

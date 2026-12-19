@@ -5,14 +5,16 @@ from app.modules.zones import mapper
 from app.modules.zones.models import Zone
 from app.modules.zones.repository import ZoneRepository
 from app.modules.zones.schemas import ZoneCreate, ZoneResponse, ZoneUpdate
+from app.modules.livreurs.repository import LivreurRepository
 
 logger = logging.getLogger(__name__)
 
 
 class ZoneService:
 
-    def __init__(self, repository: ZoneRepository):
+    def __init__(self, repository: ZoneRepository, livreur_repository: LivreurRepository):
         self.repository = repository
+        self.livreur_repository = livreur_repository
 
     # 
     def _get_or_404(self, zone_id: int) -> Zone:
@@ -62,7 +64,11 @@ class ZoneService:
 
     # 
     def delete_zone(self, zone_id: int) -> None:
-        
         zone = self._get_or_404(zone_id)
+
+        nb_livreurs = self.livreur_repository.count_by_zone(zone_id)
+        if nb_livreurs > 0:
+            raise ConflictException(f"Impossible de supprimer la zone {zone_id} : {nb_livreurs} livreur(s) y sont rattachés")
+
         self.repository.delete(zone)
         logger.info("Zone supprimée : id=%s", zone_id)

@@ -5,12 +5,13 @@ from app.core.database import get_db
 from app.modules.zones.repository import ZoneRepository
 from app.modules.zones.schemas import ZoneCreate, ZoneResponse, ZoneUpdate
 from app.modules.zones.service import ZoneService
+from app.modules.livreurs.repository import LivreurRepository
 
 router = APIRouter(prefix="/zones", tags=["Zones"])
 
 
 def get_zone_service(db: Session = Depends(get_db)) -> ZoneService:
-    return ZoneService(ZoneRepository(db))
+    return ZoneService(ZoneRepository(db), LivreurRepository(db))
 
 
 @router.post("", response_model=ZoneResponse, status_code=status.HTTP_201_CREATED)
