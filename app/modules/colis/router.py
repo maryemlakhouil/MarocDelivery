@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
+from typing import Literal
 
 from app.core.database import get_db
 from app.modules.clients.repository import ClientRepository
@@ -17,6 +18,9 @@ from app.modules.destinataires.repository import DestinataireRepository
 from app.modules.historique.repository import HistoriqueRepository
 from app.modules.livreurs.repository import LivreurRepository
 from app.modules.zones.repository import ZoneRepository
+
+from app.common.pagination import Page, PaginationParams
+from app.modules.colis.schemas import ColisFilters
 
 router = APIRouter(prefix="/colis", tags=["Colis"])
 
@@ -38,10 +42,13 @@ def create_colis(data: ColisCreate, service: ColisService = Depends(get_colis_se
     return service.create_colis(data)
 
 
-@router.get("", response_model=list[ColisResponse])
-def list_colis(service: ColisService = Depends(get_colis_service)):
-    return service.list_colis()
-
+@router.get("", response_model=Page[ColisResponse])
+def list_colis(filters: ColisFilters = Depends(),sort_by: Literal["id", "date_creation", "poids", "ville_destination"] = "id",
+    order: Literal["asc", "desc"] = "asc",
+    params: PaginationParams = Depends(),
+    service: ColisService = Depends(get_colis_service),
+):
+    return service.list_colis(filters, sort_by, order, params)
 
 @router.get("/{colis_id}", response_model=ColisResponse)
 def get_colis(colis_id: int, service: ColisService = Depends(get_colis_service)):

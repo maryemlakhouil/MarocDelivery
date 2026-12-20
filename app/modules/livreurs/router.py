@@ -7,11 +7,15 @@ from app.modules.livreurs.schemas import LivreurCreate, LivreurResponse, Livreur
 from app.modules.livreurs.service import LivreurService
 from app.modules.zones.repository import ZoneRepository
 from app.modules.colis.repository import ColisRepository
+from typing import Literal
+from fastapi import APIRouter, Depends, Query, status
+from app.common.pagination import Page, PaginationParams
+
 router = APIRouter(prefix="/livreurs", tags=["Livreurs"])
 
 
 def get_livreur_service(db: Session = Depends(get_db)) -> LivreurService:
-    return LivreurService(LivreurRepository(db), ZoneRepository(db))
+    return LivreurService(LivreurRepository(db), ZoneRepository(db),ColisRepository(db))
 
 
 @router.post("", response_model=LivreurResponse, status_code=status.HTTP_201_CREATED)
@@ -19,10 +23,21 @@ def create_livreur(data: LivreurCreate, service: LivreurService = Depends(get_li
     return service.create_livreur(data)
 
 
-@router.get("", response_model=list[LivreurResponse])
-def list_livreurs(zone_id: int | None = None,service: LivreurService = Depends(get_livreur_service),):
-    return service.list_livreurs(zone_id)
-
+@router.get("", response_model=Page[LivreurResponse])
+def list_livreurs(
+    zone_id: int | None = Query(default=None, gt=0),
+    q: str | None = Query(
+        default=None,
+        min_length=2,
+        max_length=50,
+        description="Mot-clé : nom, prénom, téléphone ou véhicule",
+    ),
+    sort_by: Literal["id", "nom", "prenom"] = "id",
+    order: Literal["asc", "desc"] = "asc",
+    params: PaginationParams = Depends(),
+    service: LivreurService = Depends(get_livreur_service),
+):
+    return service.list_livreurs(zone_id, q, sort_by, order, params)
 
 @router.get("/{livreur_id}", response_model=LivreurResponse)
 def get_livreur(livreur_id: int, service: LivreurService = Depends(get_livreur_service)):

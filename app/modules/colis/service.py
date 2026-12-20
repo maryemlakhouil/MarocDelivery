@@ -19,6 +19,8 @@ from app.modules.historique.models import HistoriqueLivraison
 from app.modules.historique.repository import HistoriqueRepository
 from app.modules.livreurs.repository import LivreurRepository
 from app.modules.zones.repository import ZoneRepository
+from app.common.pagination import PaginationParams, build_page
+from app.modules.colis.schemas import ColisFilters
 
 logger = logging.getLogger(__name__)
 
@@ -88,8 +90,10 @@ class ColisService:
         logger.info("Colis créé : id=%s suivi=%s", colis.id, colis.numero_suivi)
         return mapper.model_to_response(colis)
 
-    def list_colis(self) -> list[ColisResponse]:
-        return [mapper.model_to_response(c) for c in self.repository.get_all()]
+    def list_colis(self,filters: ColisFilters,sort_by: str,order: str,params: PaginationParams, ) -> dict:
+        colis, total = self.repository.search(filters, sort_by, order, params)
+        items = [mapper.model_to_response(c) for c in colis]
+        return build_page(items, total, params)
 
     def get_colis(self, colis_id: int) -> ColisResponse:
         return mapper.model_to_response(self._get_or_404(colis_id))

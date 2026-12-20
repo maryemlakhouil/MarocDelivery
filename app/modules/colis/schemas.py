@@ -1,7 +1,7 @@
 from datetime import datetime
 
 from pydantic import BaseModel, Field
-
+from fastapi import Query
 from app.modules.colis.models import PrioriteColis, StatutColis
 
 
@@ -64,3 +64,26 @@ class SuiviResponse(BaseModel):
     ville_destination: str
     date_creation: datetime
     historique: list[SuiviEvenement]
+
+class ColisFilters:
+
+    def __init__(
+        self,
+        statut: StatutColis | None = None,
+        priorite: PrioriteColis | None = None,
+        zone_id: int | None = Query(default=None, gt=0),
+        livreur_id: int | None = Query(default=None, gt=0),
+        ville: str | None = Query(default=None, min_length=2, max_length=100),
+        q: str | None = Query(
+            default=None,
+            min_length=2,
+            max_length=50,
+            description="Mot-clé : numéro de suivi, description ou ville",
+        ),
+    ):
+        self.statut = statut
+        self.priorite = priorite
+        self.zone_id = zone_id
+        self.livreur_id = livreur_id
+        self.ville = ville
+        self.q = q

@@ -8,6 +8,8 @@ from app.modules.livreurs.schemas import LivreurCreate, LivreurResponse, Livreur
 from app.modules.zones.repository import ZoneRepository
 from app.core.exceptions import ConflictException, NotFoundException
 from app.modules.colis.repository import ColisRepository
+from app.common.pagination import PaginationParams, build_page
+
 logger = logging.getLogger(__name__)
 
 
@@ -34,9 +36,10 @@ class LivreurService:
         logger.info("Livreur créé : id=%s zone=%s", livreur.id, livreur.zone_id)
         return mapper.model_to_response(livreur)
 
-    def list_livreurs(self, zone_id: int | None = None) -> list[LivreurResponse]:
-        livreurs = self.repository.get_all(zone_id)
-        return [mapper.model_to_response(l) for l in livreurs]
+    def list_livreurs(self,zone_id: int | None,q: str | None,sort_by: str,order: str,params: PaginationParams, ) -> dict:
+        livreurs, total = self.repository.search(zone_id, q, sort_by, order, params)
+        items = [mapper.model_to_response(l) for l in livreurs]
+        return build_page(items, total, params)
 
     def get_livreur(self, livreur_id: int) -> LivreurResponse:
         return mapper.model_to_response(self._get_or_404(livreur_id))

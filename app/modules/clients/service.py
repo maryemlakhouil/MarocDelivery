@@ -6,6 +6,7 @@ from app.modules.clients.models import ClientExpediteur
 from app.modules.clients.repository import ClientRepository
 from app.modules.clients.schemas import ClientCreate, ClientResponse, ClientUpdate
 from app.modules.colis.repository import ColisRepository
+from app.common.pagination import PaginationParams, build_page
 
 logger = logging.getLogger(__name__)
 
@@ -29,9 +30,11 @@ class ClientService:
         logger.info("Client créé : id=%s", client.id)
         return mapper.model_to_response(client)
 
-    def list_clients(self) -> list[ClientResponse]:
-        return [mapper.model_to_response(c) for c in self.repository.get_all()]
-
+    def list_clients(self, q: str | None, sort_by: str, order: str, params: PaginationParams) -> dict:
+        clients, total = self.repository.search(q, sort_by, order, params)
+        items = [mapper.model_to_response(c) for c in clients]
+        return build_page(items, total, params)
+    
     def get_client(self, client_id: int) -> ClientResponse:
         return mapper.model_to_response(self._get_or_404(client_id))
 

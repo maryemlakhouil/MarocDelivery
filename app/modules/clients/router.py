@@ -6,7 +6,9 @@ from app.modules.clients.repository import ClientRepository
 from app.modules.colis.repository import ColisRepository
 from app.modules.clients.schemas import ClientCreate, ClientResponse, ClientUpdate
 from app.modules.clients.service import ClientService
-
+from typing import Literal
+from fastapi import APIRouter, Depends, Query, status
+from app.common.pagination import Page, PaginationParams
 
 router = APIRouter(prefix="/clients", tags=["Clients expéditeurs"])
 
@@ -20,10 +22,20 @@ def create_client(data: ClientCreate, service: ClientService = Depends(get_clien
     return service.create_client(data)
 
 
-@router.get("", response_model=list[ClientResponse])
-def list_clients(service: ClientService = Depends(get_client_service)):
-    return service.list_clients()
-
+@router.get("", response_model=Page[ClientResponse])
+def list_clients(
+    q: str | None = Query(
+        default=None,
+        min_length=2,
+        max_length=50,
+        description="Mot-clé : nom, prénom, email ou téléphone",
+    ),
+    sort_by: Literal["id", "nom", "prenom"] = "id",
+    order: Literal["asc", "desc"] = "asc",
+    params: PaginationParams = Depends(),
+    service: ClientService = Depends(get_client_service),
+):
+    return service.list_clients(q, sort_by, order, params)
 
 @router.get("/{client_id}", response_model=ClientResponse)
 def get_client(client_id: int, service: ClientService = Depends(get_client_service)):
