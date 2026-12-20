@@ -9,6 +9,8 @@ from app.modules.colis.schemas import (
     ColisCreate,
     ColisResponse,
     ColisUpdate,
+    StatutRequest,
+    SuiviResponse,
 )
 from app.modules.colis.service import ColisService
 from app.modules.destinataires.repository import DestinataireRepository
@@ -55,7 +57,16 @@ def update_colis(colis_id: int,data: ColisUpdate,service: ColisService = Depends
 def affecter_livreur(colis_id: int,data: AffectationRequest,service: ColisService = Depends(get_colis_service),):
     return service.affecter_livreur(colis_id, data.livreur_id)
 
+@router.patch("/{colis_id}/statut", response_model=ColisResponse)
+def changer_statut(colis_id: int,data: StatutRequest,service: ColisService = Depends(get_colis_service),):
+    return service.changer_statut(colis_id, data)
 
 @router.delete("/{colis_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_colis(colis_id: int, service: ColisService = Depends(get_colis_service)):
     service.delete_colis(colis_id)
+
+suivi_router = APIRouter(prefix="/suivi", tags=["Suivi public"])
+
+@suivi_router.get("/{numero_suivi}", response_model=SuiviResponse)
+def suivre_colis(numero_suivi: str, service: ColisService = Depends(get_colis_service)):
+    return service.suivre_colis(numero_suivi)

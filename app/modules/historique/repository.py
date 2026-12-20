@@ -25,3 +25,8 @@ class HistoriqueRepository:
 
     def delete_by_colis(self, colis_id: int) -> None:
         self.db.execute(delete(HistoriqueLivraison).where(HistoriqueLivraison.colis_id == colis_id))
+
+    def get_all(self) -> list[HistoriqueLivraison]:
+        return list(
+            self.db.scalars(select(HistoriqueLivraison).order_by(HistoriqueLivraison.id.desc()))
+        )

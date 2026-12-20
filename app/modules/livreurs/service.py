@@ -6,14 +6,17 @@ from app.modules.livreurs.models import Livreur
 from app.modules.livreurs.repository import LivreurRepository
 from app.modules.livreurs.schemas import LivreurCreate, LivreurResponse, LivreurUpdate
 from app.modules.zones.repository import ZoneRepository
-
+from app.core.exceptions import ConflictException, NotFoundException
+from app.modules.colis.repository import ColisRepository
 logger = logging.getLogger(__name__)
 
 
 class LivreurService:
-    def __init__(self, repository: LivreurRepository, zone_repository: ZoneRepository):
+   
+    def __init__(self,repository: LivreurRepository,zone_repository: ZoneRepository,colis_repository: ColisRepository,):
         self.repository = repository
         self.zone_repository = zone_repository
+        self.colis_repository = colis_repository
 
     def _get_or_404(self, livreur_id: int) -> Livreur:
         livreur = self.repository.get_by_id(livreur_id)
@@ -55,5 +58,12 @@ class LivreurService:
 
     def delete_livreur(self, livreur_id: int) -> None:
         livreur = self._get_or_404(livreur_id)
+
+        nb_colis = self.colis_repository.count_by_livreur(livreur_id)
+        if nb_colis > 0:
+            raise ConflictException(
+                f"Impossible de supprimer le livreur {livreur_id} : {nb_colis} colis lui sont affectés"
+            )
+
         self.repository.delete(livreur)
         logger.info("Livreur supprimé : id=%s", livreur_id)

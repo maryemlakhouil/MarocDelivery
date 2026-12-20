@@ -5,14 +5,17 @@ from app.modules.destinataires import mapper
 from app.modules.destinataires.models import Destinataire
 from app.modules.destinataires.repository import DestinataireRepository
 from app.modules.destinataires.schemas import (DestinataireCreate,DestinataireResponse,DestinataireUpdate,)
+from app.core.exceptions import ConflictException, NotFoundException
+from app.modules.colis.repository import ColisRepository
 
 logger = logging.getLogger(__name__)
 
 
 class DestinataireService:
 
-    def __init__(self, repository: DestinataireRepository):
+    def __init__(self, repository: DestinataireRepository, colis_repository: ColisRepository):
         self.repository = repository
+        self.colis_repository = colis_repository
 
     def _get_or_404(self, destinataire_id: int) -> Destinataire:
         dest = self.repository.get_by_id(destinataire_id)
@@ -41,5 +44,12 @@ class DestinataireService:
 
     def delete_destinataire(self, destinataire_id: int) -> None:
         dest = self._get_or_404(destinataire_id)
+
+        nb_colis = self.colis_repository.count_by_destinataire(destinataire_id)
+        if nb_colis > 0:
+            raise ConflictException(
+                f"Impossible de supprimer le destinataire {destinataire_id} : il a {nb_colis} colis"
+            )
+
         self.repository.delete(dest)
         logger.info("Destinataire supprimé : id=%s", destinataire_id)

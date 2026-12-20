@@ -5,14 +5,16 @@ from app.modules.clients import mapper
 from app.modules.clients.models import ClientExpediteur
 from app.modules.clients.repository import ClientRepository
 from app.modules.clients.schemas import ClientCreate, ClientResponse, ClientUpdate
+from app.modules.colis.repository import ColisRepository
 
 logger = logging.getLogger(__name__)
 
 
 class ClientService:
     
-    def __init__(self, repository: ClientRepository):
+    def __init__(self, repository: ClientRepository, colis_repository: ColisRepository):
         self.repository = repository
+        self.colis_repository = colis_repository
 
     def _get_or_404(self, client_id: int) -> ClientExpediteur:
         client = self.repository.get_by_id(client_id)
@@ -51,5 +53,12 @@ class ClientService:
 
     def delete_client(self, client_id: int) -> None:
         client = self._get_or_404(client_id)
+
+        nb_colis = self.colis_repository.count_by_client(client_id)
+        if nb_colis > 0:
+            raise ConflictException(
+                f"Impossible de supprimer le client {client_id} : il a {nb_colis} colis"
+            )
+
         self.repository.delete(client)
         logger.info("Client supprimé : id=%s", client_id)

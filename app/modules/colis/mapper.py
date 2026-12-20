@@ -1,6 +1,9 @@
 from app.modules.colis.models import Colis, StatutColis
 from app.modules.colis.schemas import ColisCreate, ColisResponse
 
+from app.modules.colis.schemas import SuiviEvenement, SuiviResponse
+from app.modules.historique.models import HistoriqueLivraison
+
 
 def create_to_model(data: ColisCreate, numero_suivi: str) -> Colis:
     return Colis(
@@ -31,4 +34,21 @@ def model_to_response(colis: Colis) -> ColisResponse:
         client_expediteur_id=colis.client_expediteur_id,
         destinataire_id=colis.destinataire_id,
         zone_id=colis.zone_id,
+    )
+
+
+def to_suivi_response(colis: Colis, historiques: list[HistoriqueLivraison]) -> SuiviResponse:
+    return SuiviResponse(
+        numero_suivi=colis.numero_suivi,
+        statut=colis.statut,
+        ville_destination=colis.ville_destination,
+        date_creation=colis.date_creation,
+        historique=[
+            SuiviEvenement(
+                statut=h.statut,
+                date_changement=h.date_changement,
+                commentaire=h.commentaire,
+            )
+            for h in historiques
+        ],
     )

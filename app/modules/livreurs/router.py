@@ -6,7 +6,7 @@ from app.modules.livreurs.repository import LivreurRepository
 from app.modules.livreurs.schemas import LivreurCreate, LivreurResponse, LivreurUpdate
 from app.modules.livreurs.service import LivreurService
 from app.modules.zones.repository import ZoneRepository
-
+from app.modules.colis.repository import ColisRepository
 router = APIRouter(prefix="/livreurs", tags=["Livreurs"])
 
 
@@ -28,6 +28,8 @@ def list_livreurs(zone_id: int | None = None,service: LivreurService = Depends(g
 def get_livreur(livreur_id: int, service: LivreurService = Depends(get_livreur_service)):
     return service.get_livreur(livreur_id)
 
+def get_livreur_service(db: Session = Depends(get_db)) -> LivreurService:
+    return LivreurService(LivreurRepository(db), ZoneRepository(db), ColisRepository(db))
 
 @router.put("/{livreur_id}", response_model=LivreurResponse)
 def update_livreur(livreur_id: int,data: LivreurUpdate,service: LivreurService = Depends(get_livreur_service),):

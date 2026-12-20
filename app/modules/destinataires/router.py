@@ -8,14 +8,14 @@ from app.modules.destinataires.schemas import (
     DestinataireResponse,
     DestinataireUpdate,
 )
+from app.modules.colis.repository import ColisRepository
 from app.modules.destinataires.service import DestinataireService
 
 router = APIRouter(prefix="/destinataires", tags=["Destinataires"])
 
 
 def get_destinataire_service(db: Session = Depends(get_db)) -> DestinataireService:
-    return DestinataireService(DestinataireRepository(db))
-
+    return DestinataireService(DestinataireRepository(db), ColisRepository(db))
 
 @router.post("", response_model=DestinataireResponse, status_code=status.HTTP_201_CREATED)
 def create_destinataire(data: DestinataireCreate,service: DestinataireService = Depends(get_destinataire_service),):

@@ -40,3 +40,27 @@ class ColisResponse(BaseModel):
     client_expediteur_id: int
     destinataire_id: int
     zone_id: int
+
+class StatutRequest(BaseModel):
+    statut: StatutColis
+    preuve_livraison: str | None = Field(
+        default=None,
+        min_length=3,
+        max_length=255,
+        examples=["Signature de M. Tazi"],
+    )
+    commentaire: str | None = Field(default=None, max_length=255)
+
+
+class SuiviEvenement(BaseModel):
+    statut: StatutColis
+    date_changement: datetime
+    commentaire: str | None
+
+
+class SuiviResponse(BaseModel):
+    numero_suivi: str
+    statut: StatutColis
+    ville_destination: str
+    date_creation: datetime
+    historique: list[SuiviEvenement]

@@ -7,7 +7,13 @@ from app.modules.clients.repository import ClientRepository
 from app.modules.colis import mapper
 from app.modules.colis.models import Colis, StatutColis
 from app.modules.colis.repository import ColisRepository
-from app.modules.colis.schemas import ColisCreate, ColisResponse, ColisUpdate
+from app.modules.colis.schemas import (
+    ColisCreate,
+    ColisResponse,
+    ColisUpdate,
+    StatutRequest,
+    SuiviResponse,
+)
 from app.modules.destinataires.repository import DestinataireRepository
 from app.modules.historique.models import HistoriqueLivraison
 from app.modules.historique.repository import HistoriqueRepository
@@ -16,6 +22,13 @@ from app.modules.zones.repository import ZoneRepository
 
 logger = logging.getLogger(__name__)
 
+TRANSITIONS: dict[StatutColis, list[StatutColis]] = {
+    StatutColis.CREE: [StatutColis.COLLECTE],
+    StatutColis.COLLECTE: [StatutColis.EN_STOCK],
+    StatutColis.EN_STOCK: [StatutColis.EN_TRANSIT],
+    StatutColis.EN_TRANSIT: [StatutColis.LIVRE],
+    StatutColis.LIVRE: [], 
+}
 
 class ColisService:
     def __init__(
@@ -112,7 +125,7 @@ class ColisService:
             )
 
         colis.livreur_id = livreur_id
-        self._ajouter_historique(colis, f"Colis affecté au livreur {livreur.prenom} {livreur.nom}")
+        self._ajouter_historique(colis, f"Colis affecté au livreur n°{livreur_id}")
         colis = self.repository.save(colis)
 
         logger.info("Colis %s affecté au livreur %s", colis.id, livreur_id)
@@ -130,3 +143,47 @@ class ColisService:
         self.historique_repository.delete_by_colis(colis_id)
         self.repository.delete(colis)  
         logger.info("Colis supprimé : id=%s", colis_id)
+
+    def changer_statut(self, colis_id: int, data: StatutRequest) -> ColisResponse:
+        colis = self._get_or_404(colis_id)
+        ancien = colis.statut
+        nouveau = data.statut
+
+        # 1 : la transition doit être autorisée
+        if nouveau not in TRANSITIONS[ancien]:
+            autorises = ", ".join(s.value for s in TRANSITIONS[ancien]) or "aucun"
+            raise BusinessRuleException(
+                f"Transition interdite : '{ancien.value}' -> '{nouveau.value}'. "
+                f"Statut(s) autorisé(s) : {autorises}"
+            )
+
+        # 2 : le colis doit avoir un livreur
+        if colis.livreur_id is None:
+            raise BusinessRuleException(
+                "Le colis doit d'abord être affecté à un livreur"
+            )
+
+        # 3 : un colis livré exige une preuve de livraison
+        if nouveau == StatutColis.LIVRE:
+            if not data.preuve_livraison:
+                raise BusinessRuleException(
+                    "Une preuve de livraison est obligatoire pour passer à 'livre'"
+                )
+            colis.preuve_livraison = data.preuve_livraison
+
+        colis.statut = nouveau
+
+        # 4 : chaque changement de statut génère une entrée d'historique
+        commentaire = data.commentaire or f"Statut : {ancien.value} -> {nouveau.value}"
+        self._ajouter_historique(colis, commentaire)
+
+        colis = self.repository.save(colis)  
+        logger.info("Colis %s : %s -> %s", colis.id, ancien.value, nouveau.value)
+        return mapper.model_to_response(colis)
+
+    def suivre_colis(self, numero_suivi: str) -> SuiviResponse:
+        colis = self.repository.get_by_numero_suivi(numero_suivi.strip().upper())
+        if colis is None:
+            raise NotFoundException(f"Aucun colis avec le numéro de suivi '{numero_suivi}'")
+        historiques = self.historique_repository.get_by_colis(colis.id)
+        return mapper.to_suivi_response(colis, historiques)

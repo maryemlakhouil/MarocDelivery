@@ -1,6 +1,6 @@
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-
+from sqlalchemy import func
 from app.modules.colis.models import Colis
 
 
@@ -30,3 +30,19 @@ class ColisRepository:
     def delete(self, colis: Colis) -> None:
         self.db.delete(colis)
         self.db.commit()
+
+    def _count(self, condition) -> int:
+        requete = select(func.count()).select_from(Colis).where(condition)
+        return self.db.scalar(requete) or 0
+
+    def count_by_livreur(self, livreur_id: int) -> int:
+        return self._count(Colis.livreur_id == livreur_id)
+
+    def count_by_client(self, client_id: int) -> int:
+        return self._count(Colis.client_expediteur_id == client_id)
+
+    def count_by_destinataire(self, destinataire_id: int) -> int:
+        return self._count(Colis.destinataire_id == destinataire_id)
+
+    def count_by_zone(self, zone_id: int) -> int:
+        return self._count(Colis.zone_id == zone_id)

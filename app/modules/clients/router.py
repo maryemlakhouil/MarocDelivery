@@ -3,8 +3,10 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.modules.clients.repository import ClientRepository
+from app.modules.colis.repository import ColisRepository
 from app.modules.clients.schemas import ClientCreate, ClientResponse, ClientUpdate
 from app.modules.clients.service import ClientService
+
 
 router = APIRouter(prefix="/clients", tags=["Clients expéditeurs"])
 
@@ -36,3 +38,6 @@ def update_client(client_id: int,data: ClientUpdate,service: ClientService = Dep
 @router.delete("/{client_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_client(client_id: int, service: ClientService = Depends(get_client_service)):
     service.delete_client(client_id)
+
+def get_client_service(db: Session = Depends(get_db)) -> ClientService:
+    return ClientService(ClientRepository(db), ColisRepository(db))
