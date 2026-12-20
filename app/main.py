@@ -15,6 +15,10 @@ from app.modules.clients.router import router as clients_router
 from app.modules.destinataires.router import router as destinataires_router
 from app.modules.livreurs.router import router as livreurs_router
 from app.modules.colis.router import router as colis_router
+from app.modules.colis.router import router as colis_router
+from app.modules.colis.router import suivi_router
+from app.modules.historique.router import router as historique_router
+
 # 1. Configurer le logging 
 
 setup_logging()
@@ -34,6 +38,8 @@ app.include_router(livreurs_router)
 app.include_router(clients_router)
 app.include_router(destinataires_router)
 app.include_router(colis_router)
+app.include_router(suivi_router)
+app.include_router(historique_router)
 @app.get("/", tags=["Général"])
 def accueil():
     return {"message": f"Bienvenue sur {settings.APP_NAME}"}
