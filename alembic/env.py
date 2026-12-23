@@ -5,13 +5,7 @@ from sqlalchemy import engine_from_config, pool
 
 from app.core.config import settings
 from app.core.database import Base
-
-from app.modules.zones.models import Zone  
-from app.modules.livreurs.models import Livreur  
-from app.modules.clients.models import ClientExpediteur  
-from app.modules.destinataires.models import Destinataire  
-from app.modules.colis.models import Colis  
-from app.modules.historique.models import HistoriqueLivraison  
+import app.core.all_models
 
 config = context.config
 
