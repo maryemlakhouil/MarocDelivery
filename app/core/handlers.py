@@ -15,8 +15,13 @@ def register_exception_handlers(app: FastAPI) -> None:
     async def app_exception_handler(request: Request, exc: AppException):
         niveau = logging.ERROR if exc.status_code >= 500 else logging.WARNING
         logger.log(niveau, "%s sur %s : %s", type(exc).__name__, request.url.path, exc.message)
-        return JSONResponse(status_code=exc.status_code, content={"detail": exc.message})
-
+        headers = {"WWW-Authenticate": "Bearer"} if exc.status_code == 401 else None
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"detail": exc.message},
+            headers=headers,
+        )
+    
     @app.exception_handler(IntegrityError)
     async def integrity_error_handler(request: Request, exc: IntegrityError):
         logger.error("IntegrityError sur %s : %s", request.url.path, exc.orig)

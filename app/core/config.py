@@ -1,5 +1,5 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from pydantic import SecretStr
+from pydantic import SecretStr , field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
@@ -26,6 +26,17 @@ class Settings(BaseSettings):
             f"postgresql+psycopg://{self.POSTGRES_USER}:{self.POSTGRES_PASSWORD}"
             f"@{self.POSTGRES_HOST}:{self.POSTGRES_PORT}/{self.POSTGRES_DB}"
         )
+    
+    # --- Sécurité (JWT) ---
+    JWT_SECRET_KEY: SecretStr         
+    JWT_ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
 
+    @field_validator("JWT_SECRET_KEY")
+    @classmethod
+    def verifier_cle_secrete(cls, valeur: SecretStr) -> SecretStr:
+        if len(valeur.get_secret_value()) < 32:
+            raise ValueError("JWT_SECRET_KEY doit contenir au moins 32 caractères")
+        return valeur
 
 settings = Settings()

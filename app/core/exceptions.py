@@ -17,6 +17,7 @@ class ConflictException(AppException):
 # Règle métier non respectée
 class BusinessRuleException(AppException):
     status_code = 400
+    
 class ServiceUnavailableException(AppException):
     status_code = 503
 
@@ -27,3 +28,10 @@ class ExternalServiceException(AppException):
 
 class ExternalTimeoutException(AppException):
     status_code = 504
+
+class UnauthorizedException(AppException):
+    status_code = 401
+
+
+class ForbiddenException(AppException):
+    status_code = 403
