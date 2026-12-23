@@ -6,6 +6,7 @@ from app.modules.clients.repository import ClientRepository
 from app.modules.colis.repository import ColisRepository
 from app.modules.clients.schemas import ClientCreate, ClientResponse, ClientUpdate
 from app.modules.clients.service import ClientService
+from app.modules.colis.repository import ColisRepository
 from typing import Literal
 from fastapi import APIRouter, Depends, Query, status
 from app.common.pagination import Page, PaginationParams
@@ -14,7 +15,7 @@ router = APIRouter(prefix="/clients", tags=["Clients expéditeurs"])
 
 
 def get_client_service(db: Session = Depends(get_db)) -> ClientService:
-    return ClientService(ClientRepository(db))
+    return ClientService(ClientRepository(db), ColisRepository(db))
 
 
 @router.post("", response_model=ClientResponse, status_code=status.HTTP_201_CREATED)
