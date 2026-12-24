@@ -21,8 +21,9 @@ from app.modules.zones.repository import ZoneRepository
 
 from app.common.pagination import Page, PaginationParams
 from app.modules.colis.schemas import ColisFilters
+from app.modules.auth.dependencies import require_gestionnaire
 
-router = APIRouter(prefix="/colis", tags=["Colis"])
+router = APIRouter(prefix="/colis",tags=["Colis"],dependencies=[Depends(require_gestionnaire)],)
 
 # Tous les repositories partagent la meme session db 
 

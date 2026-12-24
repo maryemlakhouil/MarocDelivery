@@ -26,3 +26,11 @@ class UtilisateurRepository:
         self.db.commit()
         self.db.refresh(user)
         return user
+        
+    def get_by_livreur_id(self, livreur_id: int) -> Utilisateur | None:
+        return self.db.scalar(select(Utilisateur).where(Utilisateur.livreur_id == livreur_id))
+
+    def get_by_client_id(self, client_id: int) -> Utilisateur | None:
+        return self.db.scalar(
+            select(Utilisateur).where(Utilisateur.client_expediteur_id == client_id)
+        )

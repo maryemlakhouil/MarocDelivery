@@ -6,6 +6,7 @@ from app.modules.colis.repository import ColisRepository
 from app.modules.historique.repository import HistoriqueRepository
 from app.modules.historique.schemas import HistoriqueResponse
 from app.modules.historique.service import HistoriqueService
+from app.modules.auth.dependencies import require_gestionnaire
 
 router = APIRouter(tags=["Historique"])
 
@@ -14,11 +15,11 @@ def get_historique_service(db: Session = Depends(get_db)) -> HistoriqueService:
     return HistoriqueService(HistoriqueRepository(db), ColisRepository(db))
 
 
-@router.get("/colis/{colis_id}/historique", response_model=list[HistoriqueResponse])
+@router.get("/colis/{colis_id}/historique", response_model=list[HistoriqueResponse],dependencies=[Depends(require_gestionnaire)])
 def historique_du_colis(colis_id: int, service: HistoriqueService = Depends(get_historique_service)):
     return service.get_historique_colis(colis_id)
 
 
-@router.get("/historique", response_model=list[HistoriqueResponse])
+@router.get("/historique", response_model=list[HistoriqueResponse],dependencies=[Depends(require_gestionnaire)])
 def historique_complet(service: HistoriqueService = Depends(get_historique_service)):
     return service.list_historique()

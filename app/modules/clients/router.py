@@ -10,13 +10,13 @@ from app.modules.colis.repository import ColisRepository
 from typing import Literal
 from fastapi import APIRouter, Depends, Query, status
 from app.common.pagination import Page, PaginationParams
+from app.modules.auth.dependencies import require_gestionnaire
+from app.modules.auth.repository import UtilisateurRepository
 
-router = APIRouter(prefix="/clients", tags=["Clients expéditeurs"])
-
+router = APIRouter(prefix="/clients",tags=["Clients expéditeurs"],dependencies=[Depends(require_gestionnaire)],)
 
 def get_client_service(db: Session = Depends(get_db)) -> ClientService:
-    return ClientService(ClientRepository(db), ColisRepository(db))
-
+    return ClientService(ClientRepository(db), ColisRepository(db), UtilisateurRepository(db))
 
 @router.post("", response_model=ClientResponse, status_code=status.HTTP_201_CREATED)
 def create_client(data: ClientCreate, service: ClientService = Depends(get_client_service)):

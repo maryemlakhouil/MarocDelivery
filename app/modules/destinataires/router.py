@@ -8,11 +8,11 @@ from app.modules.destinataires.schemas import (
     DestinataireResponse,
     DestinataireUpdate,
 )
+from app.modules.auth.dependencies import require_gestionnaire
 from app.modules.colis.repository import ColisRepository
 from app.modules.destinataires.service import DestinataireService
 
-router = APIRouter(prefix="/destinataires", tags=["Destinataires"])
-
+router = APIRouter(prefix="/destinataires",tags=["Destinataires"],dependencies=[Depends(require_gestionnaire)],)
 
 def get_destinataire_service(db: Session = Depends(get_db)) -> DestinataireService:
     return DestinataireService(DestinataireRepository(db), ColisRepository(db))

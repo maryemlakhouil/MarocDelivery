@@ -10,13 +10,13 @@ from app.modules.colis.repository import ColisRepository
 from typing import Literal
 from fastapi import APIRouter, Depends, Query, status
 from app.common.pagination import Page, PaginationParams
+from app.modules.auth.dependencies import require_gestionnaire
+from app.modules.auth.repository import UtilisateurRepository
 
-router = APIRouter(prefix="/livreurs", tags=["Livreurs"])
-
+router = APIRouter(prefix="/livreurs",tags=["Livreurs"],dependencies=[Depends(require_gestionnaire)],)
 
 def get_livreur_service(db: Session = Depends(get_db)) -> LivreurService:
-    return LivreurService(LivreurRepository(db), ZoneRepository(db),ColisRepository(db))
-
+    return LivreurService(LivreurRepository(db),ZoneRepository(db),ColisRepository(db),UtilisateurRepository(db),)
 
 @router.post("", response_model=LivreurResponse, status_code=status.HTTP_201_CREATED)
 def create_livreur(data: LivreurCreate, service: LivreurService = Depends(get_livreur_service)):

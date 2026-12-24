@@ -1,23 +1,24 @@
 import logging
 
 from app.core.config import settings
-from app.core.exceptions import ConflictException, ForbiddenException, UnauthorizedException
 from app.core.security import create_access_token, hash_password, verify_password
 from app.modules.auth import mapper
 from app.modules.auth.models import Role, Utilisateur
 from app.modules.auth.repository import UtilisateurRepository
-from app.modules.auth.schemas import RegisterRequest, TokenResponse, UserResponse
 from app.modules.clients.repository import ClientRepository
-
+from app.core.exceptions import (BusinessRuleException,ConflictException,ForbiddenException,NotFoundException,UnauthorizedException,)
+from app.modules.auth.schemas import (RegisterRequest,TokenResponse,UserCreateRequest,UserResponse,)
+from app.modules.livreurs.repository import LivreurRepository
 logger = logging.getLogger(__name__)
 
 _HASH_FACTICE = hash_password("mot-de-passe-factice")
 
 class AuthService:
 
-    def __init__(self, repository: UtilisateurRepository, client_repository: ClientRepository):
+    def __init__(self,repository: UtilisateurRepository,client_repository: ClientRepository,livreur_repository: LivreurRepository,):
         self.repository = repository
         self.client_repository = client_repository
+        self.livreur_repository = livreur_repository
 
     def register(self, data: RegisterRequest) -> UserResponse:
         email = data.email.strip().lower()
@@ -64,4 +65,40 @@ class AuthService:
         )
 
     def get_profile(self, user: Utilisateur) -> UserResponse:
+        return mapper.user_to_response(user)
+
+    def create_user(self, data: UserCreateRequest) -> UserResponse:
+        email = data.email.strip().lower()
+
+        if self.repository.get_by_email(email):
+            raise ConflictException("Un compte avec cet email existe déjà")
+
+        if data.role == Role.LIVREUR:
+            if self.livreur_repository.get_by_id(data.livreur_id) is None:
+                raise NotFoundException(f"Livreur {data.livreur_id} introuvable")
+            if self.repository.get_by_livreur_id(data.livreur_id):
+                raise ConflictException(f"Le livreur {data.livreur_id} a déjà un compte")
+
+        user = self.repository.add(
+            Utilisateur(
+                email=email,
+                mot_de_passe_hash=hash_password(data.password),
+                role=data.role,
+                livreur_id=data.livreur_id,
+            )
+        )
+        user = self.repository.save(user)
+        logger.info("Compte créé : utilisateur id=%s role=%s", user.id, user.role.value)
+        return mapper.user_to_response(user)
+
+    def set_actif(self, user_id: int, actif: bool, acteur: Utilisateur) -> UserResponse:
+        user = self.repository.get_by_id(user_id)
+        if user is None:
+            raise NotFoundException(f"Utilisateur {user_id} introuvable")
+        if user.id == acteur.id and not actif:
+            raise BusinessRuleException("Vous ne pouvez pas désactiver votre propre compte")
+
+        user.actif = actif
+        user = self.repository.save(user)
+        logger.info("Compte id=%s : actif=%s (par utilisateur id=%s)", user.id, actif, acteur.id)
         return mapper.user_to_response(user)

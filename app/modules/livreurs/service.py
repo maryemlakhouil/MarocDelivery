@@ -9,16 +9,18 @@ from app.modules.zones.repository import ZoneRepository
 from app.core.exceptions import ConflictException, NotFoundException
 from app.modules.colis.repository import ColisRepository
 from app.common.pagination import PaginationParams, build_page
+from app.modules.auth.repository import UtilisateurRepository
 
 logger = logging.getLogger(__name__)
 
 
 class LivreurService:
    
-    def __init__(self,repository: LivreurRepository,zone_repository: ZoneRepository,colis_repository: ColisRepository,):
+    def __init__(self,repository: LivreurRepository,zone_repository: ZoneRepository,colis_repository: ColisRepository,utilisateur_repository: UtilisateurRepository,):
         self.repository = repository
         self.zone_repository = zone_repository
         self.colis_repository = colis_repository
+        self.utilisateur_repository = utilisateur_repository
 
     def _get_or_404(self, livreur_id: int) -> Livreur:
         livreur = self.repository.get_by_id(livreur_id)
@@ -67,6 +69,10 @@ class LivreurService:
             raise ConflictException(
                 f"Impossible de supprimer le livreur {livreur_id} : {nb_colis} colis lui sont affectés"
             )
-
+        if self.utilisateur_repository.get_by_livreur_id(livreur_id):
+            raise ConflictException(
+                f"Impossible de supprimer le livreur {livreur_id} : un compte utilisateur lui est rattaché "
+                "(désactivez le compte plutôt)"
+            )
         self.repository.delete(livreur)
         logger.info("Livreur supprimé : id=%s", livreur_id)

@@ -7,16 +7,19 @@ from app.modules.clients.repository import ClientRepository
 from app.modules.clients.schemas import ClientCreate, ClientResponse, ClientUpdate
 from app.modules.colis.repository import ColisRepository
 from app.common.pagination import PaginationParams, build_page
+from app.modules.auth.repository import UtilisateurRepository
 
 logger = logging.getLogger(__name__)
 
 
 class ClientService:
     
-    def __init__(self, repository: ClientRepository, colis_repository: ColisRepository):
+    def __init__(self,repository: ClientRepository,colis_repository: ColisRepository,utilisateur_repository: UtilisateurRepository,):
+
         self.repository = repository
         self.colis_repository = colis_repository
-
+        self.utilisateur_repository = utilisateur_repository
+    
     def _get_or_404(self, client_id: int) -> ClientExpediteur:
         client = self.repository.get_by_id(client_id)
         if client is None:
@@ -62,6 +65,10 @@ class ClientService:
             raise ConflictException(
                 f"Impossible de supprimer le client {client_id} : il a {nb_colis} colis"
             )
-
+        if self.utilisateur_repository.get_by_client_id(client_id):
+            raise ConflictException(
+                f"Impossible de supprimer le client {client_id} : il possède un compte utilisateur "
+                "(désactivez le compte plutôt)"
+            )
         self.repository.delete(client)
         logger.info("Client supprimé : id=%s", client_id)
