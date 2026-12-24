@@ -20,7 +20,12 @@ class DestinataireRepository:
         self.db.commit()
         self.db.refresh(dest)
         return dest
-
+    
+    def add(self, dest: Destinataire) -> Destinataire:
+        self.db.add(dest)
+        self.db.flush()
+        return dest
+    
     def update(self, dest: Destinataire) -> Destinataire:
         self.db.commit()
         self.db.refresh(dest)
@@ -29,3 +34,4 @@ class DestinataireRepository:
     def delete(self, dest: Destinataire) -> None:
         self.db.delete(dest)
         self.db.commit()
+   

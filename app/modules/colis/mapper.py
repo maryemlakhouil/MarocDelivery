@@ -1,11 +1,11 @@
 from app.modules.colis.models import Colis, StatutColis
-from app.modules.colis.schemas import ColisCreate, ColisResponse
-
+from app.modules.colis.schemas import ColisCreate, ColisResponse, StatutPublicResponse
+from datetime import datetime
 from app.modules.colis.schemas import SuiviEvenement, SuiviResponse
 from app.modules.historique.models import HistoriqueLivraison
 
 
-def create_to_model(data: ColisCreate, numero_suivi: str) -> Colis:
+def create_to_model(data: ColisCreate,numero_suivi: str,client_expediteur_id: int,destinataire_id: int,) -> Colis:
     return Colis(
         numero_suivi=numero_suivi,
         description=data.description,
@@ -13,11 +13,10 @@ def create_to_model(data: ColisCreate, numero_suivi: str) -> Colis:
         statut=StatutColis.CREE,
         priorite=data.priorite,
         ville_destination=data.ville_destination,
-        client_expediteur_id=data.client_expediteur_id,
-        destinataire_id=data.destinataire_id,
+        client_expediteur_id=client_expediteur_id,
+        destinataire_id=destinataire_id,
         zone_id=data.zone_id,
     )
-
 
 def model_to_response(colis: Colis) -> ColisResponse:
     return ColisResponse(
@@ -51,4 +50,11 @@ def to_suivi_response(colis: Colis, historiques: list[HistoriqueLivraison]) -> S
             )
             for h in historiques
         ],
+    )
+
+def to_statut_public(colis: Colis, derniere_mise_a_jour: datetime) -> StatutPublicResponse:
+    return StatutPublicResponse(
+        statut=colis.statut,
+        derniere_mise_a_jour=derniere_mise_a_jour,
+        ville_destination=colis.ville_destination,
     )

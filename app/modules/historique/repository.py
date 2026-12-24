@@ -30,3 +30,10 @@ class HistoriqueRepository:
         return list(
             self.db.scalars(select(HistoriqueLivraison).order_by(HistoriqueLivraison.id.desc()))
         )
+    def get_last(self, colis_id: int) -> HistoriqueLivraison | None:
+        return self.db.scalar(
+            select(HistoriqueLivraison)
+            .where(HistoriqueLivraison.colis_id == colis_id)
+            .order_by(HistoriqueLivraison.id.desc())
+            .limit(1)
+        )

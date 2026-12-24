@@ -2,28 +2,25 @@ import logging
 import uuid
 from datetime import datetime
 
-from app.core.exceptions import BusinessRuleException, NotFoundException
+from app.common.pagination import PaginationParams, build_page
+from app.core.exceptions import BusinessRuleException, ForbiddenException, NotFoundException
+from app.modules.auth.models import Role, Utilisateur
 from app.modules.clients.repository import ClientRepository
 from app.modules.colis import mapper
+from app.modules.colis.access import peut_acceder
 from app.modules.colis.models import Colis, StatutColis
 from app.modules.colis.repository import ColisRepository
-from app.modules.colis.schemas import (
-    ColisCreate,
-    ColisResponse,
-    ColisUpdate,
-    StatutRequest,
-    SuiviResponse,
-)
+from app.modules.colis.schemas import (ColisCreate,ColisFilters,ColisResponse,ColisUpdate,StatutPublicResponse,StatutRequest,SuiviResponse,)
+from app.modules.destinataires import mapper as destinataire_mapper
 from app.modules.destinataires.repository import DestinataireRepository
 from app.modules.historique.models import HistoriqueLivraison
 from app.modules.historique.repository import HistoriqueRepository
 from app.modules.livreurs.repository import LivreurRepository
 from app.modules.zones.repository import ZoneRepository
-from app.common.pagination import PaginationParams, build_page
-from app.modules.colis.schemas import ColisFilters
 
 logger = logging.getLogger(__name__)
 
+# Pour chaque statut : les statuts autorisés ensuite
 TRANSITIONS: dict[StatutColis, list[StatutColis]] = {
     StatutColis.CREE: [StatutColis.COLLECTE],
     StatutColis.COLLECTE: [StatutColis.EN_STOCK],
@@ -32,16 +29,11 @@ TRANSITIONS: dict[StatutColis, list[StatutColis]] = {
     StatutColis.LIVRE: [], 
 }
 
+
 class ColisService:
-    def __init__(
-        self,
-        repository: ColisRepository,
-        historique_repository: HistoriqueRepository,
-        zone_repository: ZoneRepository,
-        client_repository: ClientRepository,
-        destinataire_repository: DestinataireRepository,
-        livreur_repository: LivreurRepository,
-    ):
+
+    def __init__(self,repository: ColisRepository,historique_repository: HistoriqueRepository,zone_repository: ZoneRepository,client_repository: ClientRepository,destinataire_repository: DestinataireRepository,livreur_repository: LivreurRepository,):
+
         self.repository = repository
         self.historique_repository = historique_repository
         self.zone_repository = zone_repository
@@ -56,7 +48,15 @@ class ColisService:
         if colis is None:
             raise NotFoundException(f"Colis {colis_id} introuvable")
         return colis
-    #  SDMS-20261219-A3F9C2 
+    
+    # Colis existant ET accessible à cet utilisateur, sinon 404
+    def _get_accessible(self, colis_id: int, user: Utilisateur) -> Colis:
+        colis = self.repository.get_by_id(colis_id)
+        if colis is None or not peut_acceder(colis, user):
+            raise NotFoundException(f"Colis {colis_id} introuvable")
+        return colis
+    
+    # Exemple : SDMS-20261219-A3F9C2
     def _generer_numero_suivi(self) -> str:
         date = datetime.now().strftime("%Y%m%d")
         suffixe = uuid.uuid4().hex[:6].upper()
@@ -71,32 +71,72 @@ class ColisService:
             )
         )
 
-    def _verifier_references(self, data: ColisCreate) -> None:
+    # ---------- création ----------
+
+    def create_colis(self, data: ColisCreate, user: Utilisateur) -> ColisResponse:
+
         if self.zone_repository.get_by_id(data.zone_id) is None:
             raise NotFoundException(f"Zone {data.zone_id} introuvable")
-        if self.client_repository.get_by_id(data.client_expediteur_id) is None:
-            raise NotFoundException(f"Client {data.client_expediteur_id} introuvable")
-        if self.destinataire_repository.get_by_id(data.destinataire_id) is None:
-            raise NotFoundException(f"Destinataire {data.destinataire_id} introuvable")
 
-    # ---------- opérations publiques ----------
+        # 1. Qui est l'expéditeur ?
+        if user.role == Role.CLIENT_EXPEDITEUR:
+            if data.client_expediteur_id is not None or data.destinataire_id is not None:
+                raise ForbiddenException(
+                    "client_expediteur_id et destinataire_id sont réservés au gestionnaire : "
+                    "utilisez le champ 'destinataire'"
+                )
+            client_id = user.client_expediteur_id
+        else:  
+            if data.client_expediteur_id is None:
+                raise BusinessRuleException("client_expediteur_id est obligatoire")
+            if self.client_repository.get_by_id(data.client_expediteur_id) is None:
+                raise NotFoundException(f"Client {data.client_expediteur_id} introuvable")
+            client_id = data.client_expediteur_id
 
-    def create_colis(self, data: ColisCreate) -> ColisResponse:
-        self._verifier_references(data)
+        if data.destinataire_id is not None:
+            if self.destinataire_repository.get_by_id(data.destinataire_id) is None:
+                raise NotFoundException(f"Destinataire {data.destinataire_id} introuvable")
 
-        colis = self.repository.add(mapper.create_to_model(data, self._generer_numero_suivi()))
+        if data.destinataire is not None:
+            destinataire = self.destinataire_repository.add(
+                destinataire_mapper.create_to_model(data.destinataire)
+            )
+            destinataire_id = destinataire.id
+        else:
+            destinataire_id = data.destinataire_id
+
+        colis = self.repository.add(
+            mapper.create_to_model(data, self._generer_numero_suivi(), client_id, destinataire_id)
+        )
         self._ajouter_historique(colis, "Colis créé")
-        colis = self.repository.save(colis)
-        logger.info("Colis créé : id=%s suivi=%s", colis.id, colis.numero_suivi)
+        colis = self.repository.save(colis)  
+
+        logger.info(
+            "Colis créé : id=%s suivi=%s par utilisateur id=%s",
+            colis.id, colis.numero_suivi, user.id,
+        )
         return mapper.model_to_response(colis)
 
-    def list_colis(self,filters: ColisFilters,sort_by: str,order: str,params: PaginationParams, ) -> dict:
-        colis, total = self.repository.search(filters, sort_by, order, params)
+    # ---------- lecture ----------
+
+    def list_colis(self,filters: ColisFilters,sort_by: str,order: str,params: PaginationParams,user: Utilisateur,) -> dict:
+
+        client_id = None
+        if user.role == Role.CLIENT_EXPEDITEUR:
+            client_id = user.client_expediteur_id
+        elif user.role == Role.LIVREUR:
+            filters.livreur_id = user.livreur_id
+
+        colis, total = self.repository.search(
+            filters, sort_by, order, params, client_expediteur_id=client_id
+        )
         items = [mapper.model_to_response(c) for c in colis]
         return build_page(items, total, params)
 
-    def get_colis(self, colis_id: int) -> ColisResponse:
-        return mapper.model_to_response(self._get_or_404(colis_id))
+    def get_colis(self, colis_id: int, user: Utilisateur) -> ColisResponse:
+        return mapper.model_to_response(self._get_accessible(colis_id, user))
+
+    # ---------- opérations du gestionnaire ----------
 
     def update_colis(self, colis_id: int, data: ColisUpdate) -> ColisResponse:
         colis = self._get_or_404(colis_id)
@@ -121,7 +161,6 @@ class ColisService:
         if livreur is None:
             raise NotFoundException(f"Livreur {livreur_id} introuvable")
 
-        # le livreur doit appartenir à la zone du colis
         if livreur.zone_id != colis.zone_id:
             raise BusinessRuleException(
                 f"Le livreur {livreur_id} (zone {livreur.zone_id}) "
@@ -145,15 +184,16 @@ class ColisService:
             )
 
         self.historique_repository.delete_by_colis(colis_id)
-        self.repository.delete(colis)  
+        self.repository.delete(colis)
         logger.info("Colis supprimé : id=%s", colis_id)
 
-    def changer_statut(self, colis_id: int, data: StatutRequest) -> ColisResponse:
-        colis = self._get_or_404(colis_id)
+    # un livreur ne touche que SES colis
+
+    def changer_statut(self, colis_id: int, data: StatutRequest, user: Utilisateur) -> ColisResponse:
+        colis = self._get_accessible(colis_id, user)  
         ancien = colis.statut
         nouveau = data.statut
 
-        # 1 : la transition doit être autorisée
         if nouveau not in TRANSITIONS[ancien]:
             autorises = ", ".join(s.value for s in TRANSITIONS[ancien]) or "aucun"
             raise BusinessRuleException(
@@ -161,13 +201,10 @@ class ColisService:
                 f"Statut(s) autorisé(s) : {autorises}"
             )
 
-        # 2 : le colis doit avoir un livreur
         if colis.livreur_id is None:
-            raise BusinessRuleException(
-                "Le colis doit d'abord être affecté à un livreur"
-            )
+            raise BusinessRuleException("Le colis doit d'abord être affecté à un livreur")
 
-        # 3 : un colis livré exige une preuve de livraison
+        # un colis livré exige une preuve de livraison
         if nouveau == StatutColis.LIVRE:
             if not data.preuve_livraison:
                 raise BusinessRuleException(
@@ -177,13 +214,18 @@ class ColisService:
 
         colis.statut = nouveau
 
-        # 4 : chaque changement de statut génère une entrée d'historique
+        #  chaque changement de statut génère une entrée d'historique
         commentaire = data.commentaire or f"Statut : {ancien.value} -> {nouveau.value}"
         self._ajouter_historique(colis, commentaire)
 
-        colis = self.repository.save(colis)  
-        logger.info("Colis %s : %s -> %s", colis.id, ancien.value, nouveau.value)
+        colis = self.repository.save(colis)
+        logger.info(
+            "Colis %s : %s -> %s (par utilisateur id=%s)",
+            colis.id, ancien.value, nouveau.value, user.id,
+        )
         return mapper.model_to_response(colis)
+
+    # ---------- accès public  ----------
 
     def suivre_colis(self, numero_suivi: str) -> SuiviResponse:
         colis = self.repository.get_by_numero_suivi(numero_suivi.strip().upper())
@@ -191,3 +233,9 @@ class ColisService:
             raise NotFoundException(f"Aucun colis avec le numéro de suivi '{numero_suivi}'")
         historiques = self.historique_repository.get_by_colis(colis.id)
         return mapper.to_suivi_response(colis, historiques)
+
+    def statut_public(self, colis_id: int) -> StatutPublicResponse:
+        colis = self._get_or_404(colis_id)
+        derniere = self.historique_repository.get_last(colis.id)
+        date = derniere.date_changement if derniere else colis.date_creation
+        return mapper.to_statut_public(colis, date)

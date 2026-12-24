@@ -26,9 +26,11 @@ class ColisRepository:
     def get_by_numero_suivi(self, numero_suivi: str) -> Colis | None:
         return self.db.scalar(select(Colis).where(Colis.numero_suivi == numero_suivi))
 
-    def search(self,filters: ColisFilters,sort_by: str,order: str,params: PaginationParams,) -> tuple[list[Colis], int]:
+    def search(self,filters: ColisFilters,sort_by: str,order: str,params: PaginationParams, client_expediteur_id: int | None = None,) -> tuple[list[Colis], int]:
         requete = select(Colis)
 
+        if client_expediteur_id is not None:
+            requete = requete.where(Colis.client_expediteur_id == client_expediteur_id)
         if filters.statut is not None:
             requete = requete.where(Colis.statut == filters.statut)
         if filters.priorite is not None:
@@ -59,6 +61,7 @@ class ColisRepository:
         requete = requete.order_by(ordre, Colis.id)
 
         return execute_paginated(self.db, requete, params)
+
     def add(self, colis: Colis) -> Colis:
         self.db.add(colis)
         self.db.flush()
