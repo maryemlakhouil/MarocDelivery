@@ -1,0 +1,10 @@
+[run]
+source = app
+
+[report]
+# Le cahier des charges demande 80 % sur les SERVICES
+include = app/modules/*/service.py
+show_missing = True
+
+[html]
+directory = htmlcov

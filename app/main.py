@@ -34,7 +34,6 @@ app = FastAPI(
     description="API de gestion des livraisons de SmartLogi",
     version="0.1.0",
 )
-
 register_exception_handlers(app)
 app.include_router(zones_router)
 app.include_router(livreurs_router)
