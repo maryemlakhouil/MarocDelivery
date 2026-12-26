@@ -2,6 +2,8 @@ import logging
 import uuid
 from datetime import datetime
 
+from transformers import data
+
 from app.common.pagination import PaginationParams, build_page
 from app.core.exceptions import BusinessRuleException, ForbiddenException, NotFoundException
 from app.modules.auth.models import Role, Utilisateur
@@ -72,70 +74,120 @@ class ColisService:
         )
 
     # ---------- création ----------
-
-    def create_colis(self, data: ColisCreate, user: Utilisateur) -> ColisResponse:
+    def create_colis(self,data: ColisCreate,user: Utilisateur) -> ColisResponse:
 
         if self.zone_repository.get_by_id(data.zone_id) is None:
             raise NotFoundException(f"Zone {data.zone_id} introuvable")
 
-        # 1. Qui est l'expéditeur ?
+        # 1. Déterminer l'expéditeur
         if user.role == Role.CLIENT_EXPEDITEUR:
             if data.client_expediteur_id is not None or data.destinataire_id is not None:
                 raise ForbiddenException(
-                    "client_expediteur_id et destinataire_id sont réservés au gestionnaire : "
-                    "utilisez le champ 'destinataire'"
+                    "client_expediteur_id et destinataire_id sont réservés "
+                    "au gestionnaire : utilisez le champ 'destinataire'"
                 )
+
             client_id = user.client_expediteur_id
-        else:  
+
+            if client_id is None:
+                raise BusinessRuleException(
+                    "Aucun profil client associé à cet utilisateur"
+                )
+
+        else:
             if data.client_expediteur_id is None:
-                raise BusinessRuleException("client_expediteur_id est obligatoire")
+                raise BusinessRuleException(
+                    "client_expediteur_id est obligatoire"
+                )
+
             if self.client_repository.get_by_id(data.client_expediteur_id) is None:
-                raise NotFoundException(f"Client {data.client_expediteur_id} introuvable")
+                raise NotFoundException(
+                    f"Client {data.client_expediteur_id} introuvable"
+                )
+
             client_id = data.client_expediteur_id
 
-        if data.destinataire_id is not None:
-            if self.destinataire_repository.get_by_id(data.destinataire_id) is None:
-                raise NotFoundException(f"Destinataire {data.destinataire_id} introuvable")
+        # 2. Déterminer le destinataire
+        destinataire_id = data.destinataire_id
 
         if data.destinataire is not None:
-            destinataire = self.destinataire_repository.add(
-                destinataire_mapper.create_to_model(data.destinataire)
-            )
-            destinataire_id = destinataire.id
-        else:
-            destinataire_id = data.destinataire_id
+            destinataire_data = data.destinataire
 
+            destinataire = self.destinataire_repository.get_by_email(
+                destinataire_data.email
+            )
+
+            if destinataire is None:
+                destinataire = self.destinataire_repository.add(
+                    destinataire_mapper.create_to_model(destinataire_data)
+                )
+
+            destinataire_id = destinataire.id
+
+        elif destinataire_id is None:
+            raise BusinessRuleException(
+                "Les informations du destinataire sont obligatoires"
+            )
+
+        else:
+            destinataire = self.destinataire_repository.get_by_id(
+                destinataire_id
+            )
+
+            if destinataire is None:
+                raise NotFoundException(
+                    f"Destinataire {destinataire_id} introuvable"
+                )
+
+        # 3. Créer le colis
         colis = self.repository.add(
-            mapper.create_to_model(data, self._generer_numero_suivi(), client_id, destinataire_id)
+            mapper.create_to_model(
+                data=data,
+                numero_suivi=self._generer_numero_suivi(),
+                client_expediteur_id=client_id,
+                destinataire_id=destinataire_id,
+            )
         )
+
         self._ajouter_historique(colis, "Colis créé")
-        colis = self.repository.save(colis)  
+        colis = self.repository.save(colis)
 
         logger.info(
             "Colis créé : id=%s suivi=%s par utilisateur id=%s",
-            colis.id, colis.numero_suivi, user.id,
+            colis.id,
+            colis.numero_suivi,
+            user.id,
         )
+
         return mapper.model_to_response(colis)
 
+        
     # ---------- lecture ----------
 
     def list_colis(self,filters: ColisFilters,sort_by: str,order: str,params: PaginationParams,user: Utilisateur,) -> dict:
 
         client_id = None
+
         if user.role == Role.CLIENT_EXPEDITEUR:
             client_id = user.client_expediteur_id
+
+            if client_id is None:
+                raise ForbiddenException("Aucun profil client associé à cet utilisateur")
+
         elif user.role == Role.LIVREUR:
             filters.livreur_id = user.livreur_id
 
         colis, total = self.repository.search(
-            filters, sort_by, order, params, client_expediteur_id=client_id
+            filters,
+            sort_by,
+            order,
+            params,
+            client_expediteur_id=client_id,
         )
+
         items = [mapper.model_to_response(c) for c in colis]
+
         return build_page(items, total, params)
-
-    def get_colis(self, colis_id: int, user: Utilisateur) -> ColisResponse:
-        return mapper.model_to_response(self._get_accessible(colis_id, user))
-
     # ---------- opérations du gestionnaire ----------
 
     def update_colis(self, colis_id: int, data: ColisUpdate) -> ColisResponse:
@@ -239,3 +291,20 @@ class ColisService:
         derniere = self.historique_repository.get_last(colis.id)
         date = derniere.date_changement if derniere else colis.date_creation
         return mapper.to_statut_public(colis, date)
+
+    def get_colis(self, colis_id: int, user: Utilisateur) -> ColisResponse:
+        colis = self.repository.get_by_id(colis_id)
+
+        if colis is None:
+            raise NotFoundException(f"Colis {colis_id} introuvable")
+
+        # Vérification des droits d'accès
+        if user.role == Role.CLIENT_EXPEDITEUR:
+            if colis.client_expediteur_id != user.client_expediteur_id:
+                raise NotFoundException(f"Colis {colis_id} introuvable")
+
+        elif user.role == Role.LIVREUR:
+            if user.livreur_id is None or colis.livreur_id != user.livreur_id:
+                raise NotFoundException(f"Colis {colis_id} introuvable")
+
+        return mapper.model_to_response(colis)

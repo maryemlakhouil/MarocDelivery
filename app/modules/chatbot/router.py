@@ -11,9 +11,12 @@ from app.modules.historique.repository import HistoriqueRepository
 router = APIRouter(prefix="/chatbot", tags=["Chatbot"])
 
 
-def get_chatbot_service(db: Session = Depends(get_db)) -> ChatbotService:
-    return ChatbotService(ColisRepository(db), HistoriqueRepository(db), LLMClient())
+def get_llm_client() -> LLMClient:
+    return LLMClient()
 
+
+def get_chatbot_service(db: Session = Depends(get_db),llm_client: LLMClient = Depends(get_llm_client),) -> ChatbotService:
+    return ChatbotService(ColisRepository(db), HistoriqueRepository(db), llm_client)
 
 @router.post("/messages", response_model=ChatResponse)
 def poser_question(data: ChatRequest, service: ChatbotService = Depends(get_chatbot_service)):

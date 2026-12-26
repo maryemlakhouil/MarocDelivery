@@ -1,3 +1,5 @@
+import email
+
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -11,7 +13,10 @@ class DestinataireRepository:
 
     def get_by_id(self, destinataire_id: int) -> Destinataire | None:
         return self.db.get(Destinataire, destinataire_id)
-
+    
+    def get_by_email(self, email: str):
+        return (self.db.query(Destinataire).filter(Destinataire.email == email).first())
+    
     def get_all(self) -> list[Destinataire]:
         return list(self.db.scalars(select(Destinataire).order_by(Destinataire.id)))
 

@@ -5,6 +5,7 @@ source = app
 # Le cahier des charges demande 80 % sur les SERVICES
 include = app/modules/*/service.py
 show_missing = True
+fail_under = 80
 
 [html]
 directory = htmlcov

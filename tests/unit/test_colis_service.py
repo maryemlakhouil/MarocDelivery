@@ -45,11 +45,13 @@ def _derniere_ligne_historique(service) -> HistoriqueLivraison:
 # =================== CRÉATION + HISTORIQUE ===================
 
 def test_creation_par_un_client_genere_historique_et_numero_de_suivi(colis_service):
+    colis_service.destinataire_repository.get_by_email.return_value = None
+    colis_service.destinataire_repository.add.return_value = SimpleNamespace(id=7)
     reponse = colis_service.create_colis(_colis_create(destinataire=_destinataire()), un_client(10))
 
     assert reponse.statut == StatutColis.CREE
-    assert reponse.client_expediteur_id == 10      # vient du compte, pas de la requête
-    assert reponse.destinataire_id == 7            # destinataire créé avec le colis
+    assert reponse.client_expediteur_id == 10     
+    assert reponse.destinataire_id == 7           
     assert re.fullmatch(r"SDMS-\d{8}-[0-9A-F]{6}", reponse.numero_suivi)
 
     # Règle métier : une ligne d'historique à la création

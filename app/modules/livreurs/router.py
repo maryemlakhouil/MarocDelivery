@@ -44,7 +44,7 @@ def get_livreur(livreur_id: int, service: LivreurService = Depends(get_livreur_s
     return service.get_livreur(livreur_id)
 
 def get_livreur_service(db: Session = Depends(get_db)) -> LivreurService:
-    return LivreurService(LivreurRepository(db), ZoneRepository(db), ColisRepository(db))
+    return LivreurService(LivreurRepository(db), ZoneRepository(db), ColisRepository(db),UtilisateurRepository(db))
 
 @router.put("/{livreur_id}", response_model=LivreurResponse)
 def update_livreur(livreur_id: int,data: LivreurUpdate,service: LivreurService = Depends(get_livreur_service),):
