@@ -1,3 +1,13 @@
+# Configuration commune à l'API et au job de migration
+x-api: &api
+  build: .
+  image: sdms-api:latest
+  env_file: .env
+  environment:
+    # Dans Docker, la base s'appelle "db" (et pas localhost)
+    POSTGRES_HOST: db
+    POSTGRES_PORT: "5432"
+
 services:
   db:
     image: postgres:16
@@ -8,9 +18,47 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
     ports:
-      - "${POSTGRES_PORT}:5432"
+      # 127.0.0.1 : accessible depuis ta machine seulement, pas depuis le réseau
+      - "127.0.0.1:${POSTGRES_PORT}:5432"
     volumes:
       - sdms_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # -h 127.0.0.1 : au premier démarrage, PostgreSQL lance un serveur temporaire
+      # qui n'écoute que sur un socket local. Le test par TCP attend le vrai serveur.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  migrate:
+    <<: *api
+    container_name: sdms_migrate
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+
+  api:
+    <<: *api
+    container_name: sdms_api
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "${API_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    healthcheck:
+      # Pas de curl dans l'image slim : on utilise Python
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
 
 volumes:
   sdms_pgdata:

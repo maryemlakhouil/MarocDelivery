@@ -1,0 +1,25 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Environnement et Git
+.venv/
+.git/
+.gitignore
+
+# Fichiers générés
+__pycache__/
+*.pyc
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Inutile à l'exécution
+tests/
+tools/
+.vscode/
+.idea/
+Dockerfile
+docker-compose.yml
+README.md
